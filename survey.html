@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自我监控量表 (Self-Monitoring Scale)</title>
+    <style>
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+        .container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        p.desc {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .question {
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed #eee;
+        }
+        .question-text {
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+        .options label {
+            margin-right: 20px;
+            cursor: pointer;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1.1em;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        #result {
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 5px;
+            display: none; /* 初始隐藏 */
+        }
+        .high { background-color: #e8f5e9; border-left: 5px solid #4caf50; }
+        .low { background-color: #ffebee; border-left: 5px solid #f44336; }
+        .average { background-color: #fff3e0; border-left: 5px solid #ff9800; }
+        .score-val { font-size: 1.5em; font-weight: bold; color: #2c3e50; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>自我监控量表</h1>
+    <p class="desc">请根据你的实际情况，选择“正确”或“错误”。</p>
+    
+    <form id="quizForm">
+        <div id="questionsContainer"></div>
+        <button type="button" onclick="calculateScore()">提交并查看结果</button>
+    </form>
+
+    <div id="result">
+        <h3>测试结果：</h3>
+        <p>你的总分是：<span id="scoreDisplay" class="score-val"></span></p>
+        <p id="interpretation"></p>
+    </div>
+</div>
+
+<script>
+    // 题目列表
+    const questions = [
+        "我发现自己很难模仿别人的行为。",
+        "在聚会或者社交活动上，我不会为取悦别人而说话或者行事。",
+        "只有我信服的观点，我才会赞成。",
+        "即使是我不太了解的话题，我也能发表即兴演讲。",
+        "我想我是刻意做作，以便打动或取悦别人。",
+        "我也许能做个好演员。",
+        "在团体中，我很少能成为大家关注的中心。",
+        "在不同的情境下，面对不同的人，我常能以不同的面孔对人。",
+        "我不太擅长吸引别人。",
+        "我内心的想法常常与外显的行为不一致。",
+        "我不会为了取悦他人而改变我的观点(或做事风格)。",
+        "我曾想过要娱乐大众。",
+        "我从来不擅长根据动作来猜字的游戏或者即兴表演这类节目。",
+        "要改变行为以迎合不同的人和不同的情况，对我来说有困难。",
+        "聚会时我让别人来讲笑话、说故事。",
+        "在公共场合我会感到窘迫，不能表现出自己的才华。",
+        "我能当着任何人的面说谎(只要目的是善良的)。",
+        "尽管我厌恶别人，但会装作友好来欺骗他们。"
+    ];
+
+    // 规则：计1分的项 (注意索引从0开始)
+    // 错误记1分: 1,2,3,7,9,11,13,14,15,16 -> 索引: 0,1,2,6,8,10,12,13,14,15
+    const scoreIfFalse = [0, 1, 2, 6, 8, 10, 12, 13, 14, 15];
+    // 正确记1分: 4,5,6,8,10,12,17,18 -> 索引: 3,4,5,7,9,11,16,17
+    const scoreIfTrue = [3, 4, 5, 7, 9, 11, 16, 17];
+
+    // 动态生成题目
+    const container = document.getElementById('questionsContainer');
+    questions.forEach((q, index) => {
+        const div = document.createElement('div');
+        div.className = 'question';
+        div.innerHTML = `
+            <div class="question-text">${index + 1}. ${q}</div>
+            <div class="options">
+                <label><input type="radio" name="q${index}" value="true" required> 正确</label>
+                <label><input type="radio" name="q${index}" value="false"> 错误</label>
+            </div>
+        `;
+        container.appendChild(div);
+    });
+
+    function calculateScore() {
+        const form = document.getElementById('quizForm');
+        const formData = new FormData(form);
+        let score = 0;
+        let allAnswered = true;
+
+        // 检查是否全部完成
+        for(let i=0; i<questions.length; i++) {
+            if(!formData.get(`q${i}`)) {
+                allAnswered = false;
+                break;
+            }
+        }
+
+        if(!allAnswered) {
+            alert("请完成所有题目后再提交！");
+            return;
+        }
+
+        // 计算分数
+        scoreIfFalse.forEach(idx => {
+            if(formData.get(`q${idx}`) === 'false') score++;
+        });
+        scoreIfTrue.forEach(idx => {
+            if(formData.get(`q${idx}`) === 'true') score++;
+        });
+
+        // 显示结果
+        const resultDiv = document.getElementById('result');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const interpretation = document.getElementById('interpretation');
+
+        resultDiv.style.display = 'block';
+        scoreDisplay.innerText = score;
+
+        let text = "";
+        resultDiv.className = ""; // 清除旧样式
+
+        if (score >= 13) {
+            text = "你的自我监控能力较强。你善于根据社交情境调整自己的言行，在不同场合表现出适应性。";
+            resultDiv.classList.add('high');
+        } else if (score <= 7) {
+            text = "你的自我监控能力较弱。你更倾向于根据内在的状态、特质和态度行事，在不同场合表现出较高的一致性。";
+            resultDiv.classList.add('low');
+        } else {
+            text = "你的自我监控能力处于平均水平。";
+            resultDiv.classList.add('average');
+        }
+        interpretation.innerText = text;
+
+        // 滚动到结果页
+        resultDiv.scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
